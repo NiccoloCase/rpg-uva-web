@@ -1,6 +1,6 @@
-# probe4phys_web
+# rpg-uva-web
 
-Academic project website for "Do Video Foundation Models Understand Intuitive Physics? A Layerwise Probing Analysis".
+Academic project website for "Reproducing RPG: Generating Long Semantic IDs in Parallel".
 
 ## Development
 

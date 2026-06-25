@@ -1,14 +1,15 @@
 const authors = [
-  "Samuele Punzo",
-  "Ippokratis Pantelidis",
-  "Francesco Massafra",
-  "Salvatore Lo Sardo",
   "Niccolo Caselli",
+  "Francesco Massafra",
+  "Ippokratis Pantelidis",
+  "Myriam Thabet",
+  "Pepijn van Wijk",
+  "Shiguang Wu",
 ];
 
 const navItems = [
   ["Abstract", "abstract"],
-  ["Setup", "setup"],
+  ["Study", "setup"],
   ["Findings", "findings"],
   ["Figures", "figures"],
   ["Citation", "citation"],
@@ -16,86 +17,108 @@ const navItems = [
 
 const benchmarks = [
   {
-    name: "IntPhys2",
-    metric: "VOE accuracy",
+    name: "Original domains",
+    metric: "Sports, Beauty, Toys, CDs",
     detail:
-      "Controlled possible versus impossible scenes organized around permanence, immutability, spatio-temporal continuity, and solidity.",
+      "Reproduces RPG's reported top-k accuracy, semantic-ID scaling, cold-start behavior, and inference-scaling claims on the Amazon categories used in the original paper.",
   },
   {
-    name: "MVP",
-    metric: "Pair consistency",
+    name: "New domains",
+    metric: "Pet Supplies, Video Games",
     detail:
-      "Minimal video pairs adapted from video question answering into binary physical-plausibility probing.",
+      "Tests whether RPG's conclusions generalize beyond the original benchmark domains, including long-tail and popularity-bias behavior.",
   },
 ];
 
 const modelRows = [
-  ["V-JEPA", "Predictive joint embedding", "Strongest overall"],
-  ["VideoMAE", "Masked video reconstruction", "Competitive on MVP"],
-  ["LTX-Video", "Diffusion video generation", "Weaker but non-trivial signal"],
+  ["RPG", "Parallel semantic-ID prediction with graph-constrained decoding", "Main reproduced model"],
+  ["SASRec", "Sequential item-ID self-attention baseline", "Original comparison point"],
+  ["Parameter-matched SASRec", "Higher-capacity item-ID baseline", "Tests whether RPG's gain survives stronger tuning"],
+  ["Brute-force RPG scoring", "Exact catalogue scoring with the same RPG scorer", "Diagnoses graph-decoding approximation and runtime"],
 ];
 
 const findings = [
   {
-    title: "Predictive pretraining exposes the strongest physics signal.",
+    title: "RPG's main accuracy trend reproduces, but with caveats.",
     body:
-      "Across both benchmarks, the most accessible representations come from the V-JEPA family, especially when the probe can attend over temporal tokens.",
+      "Under the released implementation settings, RPG remains competitive and often improves over the original SASRec baseline, with reproduced NDCG@10 values within roughly 2.2% to 4.6% of the original paper on the four main datasets.",
   },
   {
-    title: "Physics information is not uniformly distributed across depth.",
+    title: "Baseline capacity explains part of the reported advantage.",
     body:
-      "Early layers are weakest. MVP improves most clearly toward later layers, while IntPhys2 often peaks in the middle-to-late part of the backbone.",
+      "A parameter-matched SASRec baseline narrows the gap substantially, becomes competitive on Sports and Beauty, outperforms RPG on Toys, and leaves RPG clearly ahead only on CDs.",
   },
   {
-    title: "Readout capacity changes what can be recovered.",
+    title: "Cold-start improvements are domain-dependent.",
     body:
-      "Linear probes recover only part of the signal. MLP and temporal attentive probes reveal much stronger information, particularly on MVP.",
+      "RPG performs best across cold-start buckets on Sports and shows partial gains on Beauty, Toys, and Pet, but SASRec variants dominate on CDs and parameter-matched SASRec remains strongest on Games.",
   },
   {
-    title: "Temporal controls separate dynamics from shortcuts.",
+    title: "Graph access works; final ranking is the bottleneck.",
     body:
-      "Frame shuffling and single-frame repetition sharply reduce MVP performance, while some IntPhys2 scores survive shuffling and suggest order-insensitive cues.",
+      "The RPG decoding graph is semantically aligned, reciprocal, clustered, and globally connected. Larger graph budgets expose many more targets, but NDCG@10 barely rises, indicating that reachable targets are often not ranked high enough.",
+  },
+  {
+    title: "Graph decoding scales cleanly, but brute force is a strong runtime baseline.",
+    body:
+      "High-budget graph decoding closely approximates exhaustive RPG scoring while visiting a tiny fraction of the catalogue, yet optimized chunked brute-force scoring remains slightly faster at the evaluated 500k-candidate scale.",
   },
 ];
 
 const figures = [
   {
-    src: "/assets/exp2-mlp.png",
-    alt: "Layerwise MLP probe depth profiles",
+    src: "/assets/parameter_matched_results.png",
+    alt: "Parameter-matched SASRec comparison across datasets",
     label: "Figure 1",
-    title: "Layerwise emergence of physics information",
+    title: "Capacity-matched baseline comparison",
     caption:
-      "MVP generally improves toward later layers; IntPhys2 is less monotonic and more often peaks before the final layer.",
+      "Increasing SASRec capacity substantially narrows the gap to RPG and changes which model is strongest on several datasets.",
   },
   {
-    src: "/assets/exp3-probe-comparison.png",
-    alt: "Probe comparison across model families",
+    src: "/assets/cold_start_analysis.png",
+    alt: "Cold-start NDCG@10 across frequency buckets and datasets",
     label: "Figure 2",
-    title: "Readout accessibility under different probes",
+    title: "Cold-start generalizability",
     caption:
-      "The gap between linear, MLP, and temporal attentive probes shows how directly the physics signal can be read from frozen features.",
+      "RPG's cold-start advantage is clearest on Sports, weaker on Beauty, Toys, and Pet, and not robust on CDs or Games.",
   },
   {
-    src: "/assets/ltx-mlp-heatmap.png",
-    alt: "LTX-Video MLP performance over denoising noise level and transformer block",
+    src: "/assets/performance_figure_sports.png",
+    alt: "Inference time and memory scaling on Sports",
     label: "Figure 3",
-    title: "LTX-Video MLP denoising heatmap",
+    title: "Inference-efficiency scaling",
     caption:
-      "For the diffusion backbone, the strongest MLP probe scores appear at specific denoising stages and middle blocks rather than improving monotonically.",
+      "Graph decoding keeps runtime and peak CUDA memory nearly flat as the candidate pool grows, while SASRec full-sort inference scales sharply with catalogue size.",
   },
   {
-    src: "/assets/exp4.png",
-    alt: "Temporal control experiment results",
+    src: "/assets/weak_strong_components.png",
+    alt: "Weak and strong components in the RPG decoding graph",
     label: "Figure 4",
-    title: "Temporal control conditions",
+    title: "Decoding graph connectivity",
     caption:
-      "The control experiments test whether performance depends on intact temporal order or survives with static and order-insensitive cues.",
+      "The item graph is not globally fragmented: the largest weak component covers the graph across the evaluated datasets.",
+  },
+  {
+    src: "/assets/reachability.png",
+    alt: "Target reachability and NDCG@10 as graph budget increases",
+    label: "Figure 5",
+    title: "Reachability versus final ranking",
+    caption:
+      "Increasing the graph budget makes targets reachable much more often, but final NDCG@10 improves only weakly.",
+  },
+  {
+    src: "/assets/graph_vs_bf.png",
+    alt: "Graph decoding compared with brute-force RPG scoring",
+    label: "Figure 6",
+    title: "Graph decoding versus brute force",
+    caption:
+      "Graph decoding rapidly approaches exhaustive RPG Recall@10 and top-10 overlap as graph budget increases.",
   },
 ];
 
-const citation = `@article{punzo2026video_intuitive_physics,
-  title   = {Do Video Foundation Models Understand Intuitive Physics? A Layerwise Probing Analysis},
-  author  = {Punzo, Samuele and Pantelidis, Ippokratis and Massafra, Francesco and Lo Sardo, Salvatore and Caselli, Niccolo},
+const citation = `@article{caselli2026reproducing_rpg,
+  title   = {Reproducing RPG: Generating Long Semantic IDs in Parallel},
+  author  = {Caselli, Niccolo and Massafra, Francesco and Pantelidis, Ippokratis and Thabet, Myriam and van Wijk, Pepijn and Wu, Shiguang},
   journal = {Project paper},
   year    = {2026}
 }`;
@@ -105,7 +128,7 @@ function App() {
     <div className="site-shell">
       <nav className="top-nav" aria-label="Page navigation">
         <a className="mark" href="#top">
-          Intuitive Physics in Video FMs
+          Reproducing RPG
         </a>
         <div className="nav-links">
           {navItems.map(([label, id]) => (
@@ -118,8 +141,11 @@ function App() {
 
       <header className="masthead" id="top">
         <p className="kicker">Academic project page</p>
-        <h1>Do Video Foundation Models Understand Intuitive Physics?</h1>
-        <p className="subtitle">A Layerwise Probing Analysis</p>
+        <h1>Reproducing RPG: Generating Long Semantic IDs in Parallel</h1>
+        <p className="subtitle">
+          A reproduction and diagnostic study of graph-constrained decoding for
+          generative recommendation
+        </p>
         <p className="authors">{authors.join(", ")}</p>
         <p className="affiliation">University of Amsterdam</p>
         <div className="action-row" aria-label="Paper links">
@@ -133,7 +159,7 @@ function App() {
           </a>
           <a
             className="action-button"
-            href="https://github.com/fomo-uva-video/Probe4Physics"
+            href="https://github.com/NiccoloCase/RPG-uva"
             target="_blank"
             rel="noreferrer"
           >
@@ -158,26 +184,25 @@ function App() {
           <div className="section-label">Abstract</div>
           <div className="abstract-copy">
             <p>
-              We study whether pretrained video foundation models encode
-              intuitive-physics information in their frozen representations, and
-              how that information is distributed across model families, layers,
-              and probe types.
+              We reproduce and diagnose RPG, a generative recommender that
+              predicts long semantic IDs in parallel and maps token-level
+              predictions back to valid items through graph-constrained
+              decoding.
             </p>
             <p>
-              Using frozen-feature probing on IntPhys2 and Minimal Video Pairs,
-              we compare predictive joint-embedding models, masked reconstruction
-              models, and a diffusion-based video generator. The strongest
-              overall results come from the V-JEPA family; VideoMAE remains
-              competitive, while LTX-Video recovers weaker but still meaningful
-              physical signal.
+              The study evaluates whether RPG's reported accuracy,
+              semantic-ID scaling, cold-start, and inference-efficiency claims
+              reproduce, and whether they generalize under stronger baseline
+              tuning, new dataset domains, and beyond-accuracy metrics.
             </p>
           </div>
           <aside className="claim-box">
             <p className="small-label">Central takeaway</p>
             <p>
-              Intuitive-physics knowledge emerges reliably in pretrained video
-              representations, but its accessibility depends on learning
-              objective, representational depth, and readout mechanism.
+              RPG's scalability motivation is validated, but its practical
+              advantage is more conditional: stronger baselines close much of
+              the gap, and final ranking quality is the main bottleneck after
+              graph-based candidate access.
             </p>
           </aside>
         </section>
@@ -185,12 +210,12 @@ function App() {
         <section className="paper-section" id="setup">
           <div className="section-header">
             <p className="section-label">Setup</p>
-            <h2>What is being probed</h2>
+            <h2>What the reproduction tests</h2>
           </div>
 
           <div className="setup-grid">
             <div>
-              <h3>Benchmarks</h3>
+              <h3>Datasets</h3>
               <div className="definition-list">
                 {benchmarks.map((benchmark) => (
                   <article key={benchmark.name} className="definition-row">
@@ -205,13 +230,13 @@ function App() {
             </div>
 
             <div>
-              <h3>Model families</h3>
+              <h3>Compared systems</h3>
               <table className="model-table">
                 <thead>
                   <tr>
-                    <th>Family</th>
-                    <th>Objective</th>
-                    <th>Observed pattern</th>
+                    <th>System</th>
+                    <th>Mechanism</th>
+                    <th>Role in the study</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -228,17 +253,18 @@ function App() {
           </div>
 
           <div className="protocol-line">
-            <span>Frozen backbones</span>
-            <span>Layerwise features</span>
-            <span>Linear, MLP, temporal attentive probes</span>
-            <span>Frame-shuffled and single-frame controls</span>
+            <span>Recall and NDCG at 5/10</span>
+            <span>ARP and APLT fairness metrics</span>
+            <span>Hyperparameter sweeps</span>
+            <span>Cold-start frequency buckets</span>
+            <span>Graph reachability diagnostics</span>
           </div>
         </section>
 
         <section className="paper-section findings-section" id="findings">
           <div className="section-header">
             <p className="section-label">Findings</p>
-            <h2>What the experiments show</h2>
+            <h2>What the reproduction shows</h2>
           </div>
 
           <div className="finding-list">
